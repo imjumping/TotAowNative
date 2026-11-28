@@ -1,0 +1,44 @@
+# ---------------------------------------------------------------- Android / Gradle
+.gradle/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+output-metadata.json
+
+# 构建产物
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+*.hprof
+*.keystore
+*.jks
+
+# ---------------------------------------------------------------- Android Studio / IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+.navigation/
+gen/
+
+# ---------------------------------------------------------------- Kotlin
+.kotlin/
+
+# ---------------------------------------------------------------- 系统与编辑器
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+*~
+
+# ---------------------------------------------------------------- 日志
+*.log
+hs_err_pid*
+
+# ---------------------------------------------------------------- 本地工具数据（不属于代码）
+.workbuddy/
