@@ -1,12 +1,18 @@
 package com.totaow.nativeclient
 
+import android.Manifest
 import android.app.Activity
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
@@ -30,9 +36,29 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Android 17（API 37）起访问局域网需要运行时授权，否则连自建服务端会超时。 */
+private const val PERMISSION_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"
+
 @Composable
 private fun TotAowApp() {
     val settings by ServiceLocator.settingsStore.state.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    val requestLocalNetwork = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (!granted) {
+            android.util.Log.w("TotAow", "本地网络权限被拒绝，将无法连接局域网服务端")
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= 37 &&
+            context.checkSelfPermission(PERMISSION_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestLocalNetwork.launch(PERMISSION_LOCAL_NETWORK)
+        }
+    }
 
     val darkTheme = when (settings.themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -54,6 +80,7 @@ private fun TotAowApp() {
     TotAowNativeTheme(
         darkTheme = darkTheme,
         dynamicColor = settings.dynamicColor,
+        uiStyle = settings.uiStyle,
     ) {
         // 整棵 UI 树都包在这里面，才能做到「toast 出现时背景实时模糊」
         BlurToastHost {

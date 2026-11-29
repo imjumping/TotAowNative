@@ -2,12 +2,19 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- 云端接口接好后会用到；现在网络层是空实现 -->
+    <!-- miuix-blur 声明 minSdk 33，但低版本我们不会启用玻璃效果，运行时有 SDK 判断 -->
+    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur" />
+
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Android 17 起，访问局域网（连自建服务端）需要这个运行时权限 -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
+    <!-- 自托管服务端默认是局域网 HTTP（http://<树莓派IP>:5000），
+         所以这里放行明文流量；换成 HTTPS 后可以删掉这一行。 -->
     <application
         android:name=".TotAowApplication"
+        android:usesCleartextTraffic="true"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"

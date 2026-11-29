@@ -11,6 +11,12 @@ enum class ThemeMode {
     DARK,
 }
 
+/** 界面风格：Material 3 或 Miuix（HyperOS 观感 + 液态玻璃）。 */
+enum class UiStyle {
+    MATERIAL,
+    MIUIX,
+}
+
 data class AppSettings(
     val endpoint: String = DEFAULT_ENDPOINT,
     val account: String = "",
@@ -18,10 +24,12 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
     val wifiOnly: Boolean = true,
+    val uiStyle: UiStyle = UiStyle.MATERIAL,
+    val glassBars: Boolean = false,
     val lastBackupAt: Long? = null,
 ) {
     companion object {
-        const val DEFAULT_ENDPOINT = "https://api.totaow.dev/v1"
+        const val DEFAULT_ENDPOINT = "http://192.168.3.162:5000"
     }
 }
 
@@ -52,6 +60,10 @@ class SettingsStore(context: Context) {
 
     fun setWifiOnly(enabled: Boolean) = edit { it.copy(wifiOnly = enabled) }
 
+    fun setUiStyle(style: UiStyle) = edit { it.copy(uiStyle = style) }
+
+    fun setGlassBars(enabled: Boolean) = edit { it.copy(glassBars = enabled) }
+
     private fun edit(block: (AppSettings) -> AppSettings) {
         val next = block(_state.value)
         if (next == _state.value) return
@@ -63,6 +75,8 @@ class SettingsStore(context: Context) {
             .putString(KEY_THEME, next.themeMode.name)
             .putBoolean(KEY_DYNAMIC, next.dynamicColor)
             .putBoolean(KEY_WIFI_ONLY, next.wifiOnly)
+            .putString(KEY_UI_STYLE, next.uiStyle.name)
+            .putBoolean(KEY_GLASS_BARS, next.glassBars)
             .putLong(KEY_LAST_BACKUP, next.lastBackupAt ?: -1L)
             .apply()
     }
@@ -76,6 +90,9 @@ class SettingsStore(context: Context) {
             .getOrDefault(ThemeMode.SYSTEM),
         dynamicColor = prefs.getBoolean(KEY_DYNAMIC, true),
         wifiOnly = prefs.getBoolean(KEY_WIFI_ONLY, true),
+        uiStyle = runCatching { UiStyle.valueOf(prefs.getString(KEY_UI_STYLE, null) ?: "") }
+            .getOrDefault(UiStyle.MATERIAL),
+        glassBars = prefs.getBoolean(KEY_GLASS_BARS, false),
         lastBackupAt = prefs.getLong(KEY_LAST_BACKUP, -1L).takeIf { it > 0 },
     )
 
@@ -86,6 +103,8 @@ class SettingsStore(context: Context) {
         const val KEY_THEME = "theme"
         const val KEY_DYNAMIC = "dynamic_color"
         const val KEY_WIFI_ONLY = "wifi_only"
+        const val KEY_UI_STYLE = "ui_style"
+        const val KEY_GLASS_BARS = "glass_bars"
         const val KEY_LAST_BACKUP = "last_backup"
     }
 }

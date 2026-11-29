@@ -26,7 +26,13 @@ data class RemoteFile(
     val name: String,
     val sizeBytes: Long,
     val uploadedAt: Long,
-)
+    val kind: String = "file",
+    val origin: String = "",
+    val mimeType: String = "",
+) {
+    /** 需要在目标文件夹里解压还原的包（文件夹备份 / 克隆包）。 */
+    val isArchive: Boolean get() = kind == "folder" || kind == "bundle"
+}
 
 /** 云端空间用量。 */
 data class RemoteUsage(
@@ -36,15 +42,10 @@ data class RemoteUsage(
 )
 
 /**
- * 云端备份接口契约 —— 后端还没写，所以这里只有空实现。
+ * 云端备份接口契约，对应自托管 TotAow 服务端（默认 `http://<树莓派IP>:5000`）。
  *
- * **接入步骤**
- * 1. 新建 `RemoteCloudApi : CloudApi`，用 OkHttp / Retrofit / Ktor 实现下面 8 个方法；
- * 2. 把 [com.totaow.nativeclient.di.ServiceLocator] 里的 `StubCloudApi()` 换成它；
- * 3. 真实上传建议先拿 [requestUploadTicket] 的直传地址，再用 PUT 把 uri 的字节流推上去。
- *
- * **约定**：未实现的方法沿用 [StubCloudApi] 的写法 —— 先弹提示，再抛
- * [RemoteNotImplementedException]，UI 层会吞掉异常，只留下那条提示。
+ * 实现见 [HttpCloudApi]；上传走「先申请凭证、再 PUT 原始字节」的直传流程，
+ * 服务端边收边落盘，大文件也不会整个读进内存。
  */
 interface CloudApi {
 
@@ -60,11 +61,24 @@ interface CloudApi {
     /** GET {endpoint}/me */
     suspend fun fetchAccount(): RemoteAccount
 
-    /** POST {endpoint}/uploads：申请直传凭证。 */
-    suspend fun requestUploadTicket(name: String, sizeBytes: Long, mimeType: String?): UploadTicket
+    /** POST {endpoint}/uploads：申请直传凭证。[kind] 见服务端 image/video/audio/file/folder/bundle。 */
+    suspend fun requestUploadTicket(
+        name: String,
+        sizeBytes: Long,
+        mimeType: String?,
+        kind: String = "file",
+        origin: String = "",
+    ): UploadTicket
 
     /** PUT {uploadUrl}：把 [uri] 指向的数据本体推上云端。 */
     suspend fun uploadObject(ticket: UploadTicket, uri: String): RemoteFile
+
+    /** GET {endpoint}/download/{remoteId}：把文件写进 [sink]，回调 (已下载, 总大小)。 */
+    suspend fun downloadTo(
+        remoteId: String,
+        sink: java.io.OutputStream,
+        onProgress: (Long, Long) -> Unit = { _, _ -> },
+    ): Long
 
     /** GET {endpoint}/files：云端已有文件的清单（用于恢复 / 查重）。 */
     suspend fun fetchRemoteFiles(): List<RemoteFile>
@@ -75,6 +89,3 @@ interface CloudApi {
     /** GET {endpoint}/usage */
     suspend fun fetchUsage(): RemoteUsage
 }
-
-/** 调用到未实现的网络方法时抛出，UI 层捕获后静默即可（提示已经弹过）。 */
-class RemoteNotImplementedException(message: String) : IllegalStateException(message)

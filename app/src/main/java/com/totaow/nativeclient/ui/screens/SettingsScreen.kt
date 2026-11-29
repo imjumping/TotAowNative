@@ -3,6 +3,7 @@ package com.totaow.nativeclient.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,23 +11,20 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.totaow.nativeclient.ui.design.AppButton
+import com.totaow.nativeclient.ui.design.LocalGlassTopBar
+import com.totaow.nativeclient.ui.design.AppCard
+import com.totaow.nativeclient.ui.design.AppDialog
+import com.totaow.nativeclient.ui.design.AppSwitch
+import com.totaow.nativeclient.ui.design.AppTabRow
+import com.totaow.nativeclient.ui.design.AppTextField
+import com.totaow.nativeclient.ui.design.AppTextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +38,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.totaow.nativeclient.data.local.AppSettings
 import com.totaow.nativeclient.data.local.ThemeMode
+import com.totaow.nativeclient.data.local.UiStyle
 import com.totaow.nativeclient.data.remote.RemoteAccount
 import com.totaow.nativeclient.data.remote.RemoteUsage
 import com.totaow.nativeclient.ui.util.formatBytes
@@ -62,6 +61,9 @@ fun SettingsScreen(
     onClearAll: () -> Unit,
     onThemeChange: (ThemeMode) -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
+    onUiStyleChange: (UiStyle) -> Unit,
+    onGlassBarsChange: (Boolean) -> Unit,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
     modifier: Modifier = Modifier,
 ) {
     var endpoint by rememberSaveable { mutableStateOf(settings.endpoint) }
@@ -73,60 +75,56 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
+            .padding(contentPadding)
             .padding(horizontal = 20.dp),
     ) {
-        Spacer(Modifier.height(20.dp))
-        Text(
-            text = "设置",
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.height(4.dp))
-        Text(
-            text = "云端账号、备份策略与外观",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (!LocalGlassTopBar.current) {
+            Spacer(Modifier.height(20.dp))
+            Text(
+                text = "设置",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "云端账号、备份策略与外观",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
         Spacer(Modifier.height(20.dp))
         SettingsSection(title = "云端账号") {
-            OutlinedTextField(
+            AppTextField(
                 value = endpoint,
                 onValueChange = {
                     endpoint = it
                     onEndpointChange(it)
                 },
-                label = { Text("服务器地址") },
-                singleLine = true,
+                label = "服务器地址",
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                shape = RoundedCornerShape(16.dp),
             )
-            OutlinedTextField(
+            AppTextField(
                 value = account,
                 onValueChange = { account = it },
-                label = { Text("账号 / 邮箱") },
-                singleLine = true,
+                label = "账号 / 邮箱",
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                shape = RoundedCornerShape(16.dp),
             )
-            OutlinedTextField(
+            AppTextField(
                 value = secret,
                 onValueChange = { secret = it },
-                label = { Text("密码 / Token") },
-                singleLine = true,
+                label = "密码 / Token",
                 modifier = Modifier.fillMaxWidth(),
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                shape = RoundedCornerShape(16.dp),
             )
-            Button(
+            AppButton(
+                text = if (session == null) "登录" else "重新登录",
                 onClick = { onSignIn(account, secret) },
                 modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(if (session == null) "登录" else "重新登录")
-            }
+            )
             if (settings.token.isNotBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
@@ -135,11 +133,11 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
                     )
-                    TextButton(onClick = onSignOut) { Text("退出登录") }
+                    AppTextButton(text = "退出登录", onClick = onSignOut)
                 }
             }
             Text(
-                text = "现在点登录会先弹出模糊提示，接口在 CloudApi 里补完即可生效。",
+                text = "登录会在服务器上换一个 token 并存在本机，重启应用不用重新登录。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -156,7 +154,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(checked = settings.wifiOnly, onCheckedChange = onWifiOnlyChange)
+                AppSwitch(checked = settings.wifiOnly, onCheckedChange = onWifiOnlyChange)
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -183,9 +181,11 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = { showClearDialog = true }) {
-                    Text("清空", color = MaterialTheme.colorScheme.error)
-                }
+                AppTextButton(
+                    text = "清空",
+                    onClick = { showClearDialog = true },
+                    color = MaterialTheme.colorScheme.error,
+                )
             }
         }
 
@@ -202,7 +202,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = onQueryUsage) { Text("查询") }
+                AppTextButton(text = "查询", onClick = onQueryUsage)
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -211,40 +211,77 @@ fun SettingsScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(text = "云端文件", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        text = if (cloudImplemented) "已拉取 $remoteFileCount 个" else "接口未接入，无法拉取",
+                        text = if (settings.token.isEmpty()) "登录后可拉取" else "已拉取 $remoteFileCount 个",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                TextButton(onClick = onLoadRemoteFiles) { Text("拉取") }
+                AppTextButton(text = "拉取", onClick = onLoadRemoteFiles)
             }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        SettingsSection(title = "拉取位置") {
+            PullLocationRow("照片", "Pictures/totaowbackups")
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            PullLocationRow("视频", "Videos/totaowbackups（系统限定为 Movies）")
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            PullLocationRow("音乐", "Music/totaowbackups")
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            PullLocationRow("其它文件", "Download/totaowbackups")
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            PullLocationRow("文件夹包 / 克隆包", "还原时自己选目录")
         }
 
         Spacer(Modifier.height(16.dp))
         SettingsSection(title = "外观") {
             Text(text = "主题模式", style = MaterialTheme.typography.titleSmall)
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                ThemeMode.entries.forEachIndexed { index, mode ->
-                    SegmentedButton(
-                        selected = settings.themeMode == mode,
-                        onClick = { onThemeChange(mode) },
-                        shape = SegmentedButtonDefaults.itemShape(index, ThemeMode.entries.size),
-                    ) {
-                        Text(mode.label())
-                    }
+            AppTabRow(
+                labels = ThemeMode.entries.map { it.label() },
+                selectedIndex = ThemeMode.entries.indexOf(settings.themeMode),
+                onSelect = { onThemeChange(ThemeMode.entries[it]) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            Text(text = "界面风格", style = MaterialTheme.typography.titleSmall)
+            AppTabRow(
+                labels = UiStyle.entries.map { it.label() },
+                selectedIndex = UiStyle.entries.indexOf(settings.uiStyle),
+                onSelect = { onUiStyleChange(UiStyle.entries[it]) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text(
+                text = "Miuix 模式使用官方组件：白/深灰底、16dp 圆角、#3482FF 主色，底栏、开关、标签页都是 Miuix 原生样式。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "液态玻璃底栏 / 顶栏", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        text = "用 Miuix 官方玻璃组件采样身后画面，实时模糊（Android 13+，仅 Miuix 风格）",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
+                AppSwitch(
+                    checked = settings.glassBars,
+                    onCheckedChange = onGlassBarsChange,
+                    enabled = settings.uiStyle == UiStyle.MIUIX,
+                )
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(text = "动态配色", style = MaterialTheme.typography.titleSmall)
                     Text(
-                        text = "跟随系统壁纸取色（Android 12+）",
+                        text = "跟随系统壁纸取色（Miuix 模式使用固定蓝色主色）",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Switch(
+                AppSwitch(
                     checked = settings.dynamicColor,
                     onCheckedChange = onDynamicColorChange,
                 )
@@ -266,7 +303,7 @@ fun SettingsScreen(
                 Text(text = "网络层", style = MaterialTheme.typography.bodyMedium)
                 Spacer(Modifier.weight(1f))
                 Text(
-                    text = if (cloudImplemented) "已接入" else "未接入（StubCloudApi）",
+                    text = if (cloudImplemented) "OkHttp 直连" else "未接入",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -282,23 +319,17 @@ fun SettingsScreen(
     }
 
     if (showClearDialog) {
-        AlertDialog(
-            onDismissRequest = { showClearDialog = false },
-            title = { Text("清空备份清单？") },
-            text = { Text("本机的备份清单会被清空，设备上的照片和文件不受影响。") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        showClearDialog = false
-                        onClearAll()
-                    }
-                ) {
-                    Text("确认清空", color = MaterialTheme.colorScheme.error)
-                }
+        AppDialog(
+            title = "清空备份清单？",
+            message = "本机的备份清单会被清空，设备上的照片和文件不受影响。",
+            confirmText = "确认清空",
+            onConfirm = {
+                showClearDialog = false
+                onClearAll()
             },
-            dismissButton = {
-                TextButton(onClick = { showClearDialog = false }) { Text("取消") }
-            },
+            dismissText = "取消",
+            onDismiss = { showClearDialog = false },
+            destructive = true,
         )
     }
 }
@@ -316,13 +347,8 @@ private fun SettingsSection(
             color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
         )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(22.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            ),
-        ) {
+
+        AppCard(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -330,6 +356,27 @@ private fun SettingsSection(
             )
         }
     }
+}
+
+@Composable
+private fun PullLocationRow(label: String, path: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = path,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+private fun UiStyle.label(): String = when (this) {
+    UiStyle.MATERIAL -> "Material 3"
+    UiStyle.MIUIX -> "Miuix"
 }
 
 private fun ThemeMode.label(): String = when (this) {

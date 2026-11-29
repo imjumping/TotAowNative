@@ -40,8 +40,13 @@ class LocalFileInspector(private val resolver: ContentResolver) {
         // 部分系统相册给出的 DISPLAY_NAME 只是纯数字（如 8733.jpg），换成可读的名字
         val name = if (requestedKind == BackupKind.IMAGE) prettifyImageName(rawName, mimeType) else rawName
         val kind = when {
-            requestedKind == BackupKind.IMAGE -> BackupKind.IMAGE
+            requestedKind == BackupKind.IMAGE ||
+                requestedKind == BackupKind.VIDEO ||
+                requestedKind == BackupKind.AUDIO -> requestedKind
+
             mimeType?.startsWith("image/") == true -> BackupKind.IMAGE
+            mimeType?.startsWith("video/") == true -> BackupKind.VIDEO
+            mimeType?.startsWith("audio/") == true -> BackupKind.AUDIO
             else -> BackupKind.FILE
         }
         BackupItem(

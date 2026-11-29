@@ -3,6 +3,8 @@ package com.totaow.nativeclient.data.model
 /** 备份来源类型。 */
 enum class BackupKind {
     IMAGE,
+    VIDEO,
+    AUDIO,
     FILE,
     FOLDER,
 }

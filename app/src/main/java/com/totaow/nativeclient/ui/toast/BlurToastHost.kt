@@ -1,7 +1,6 @@
 package com.totaow.nativeclient.ui.toast
 
 import android.os.Build
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,8 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -36,13 +32,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import top.yukonga.miuix.kmp.blur.BackdropEffectScope
+import top.yukonga.miuix.kmp.blur.LayerBackdrop
+import top.yukonga.miuix.kmp.blur.blur
+import top.yukonga.miuix.kmp.blur.drawBackdrop
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 
 /**
- * 把 [content] 包进来，就能获得「背景模糊」的 toast。
+ * 把 [content] 包进来，就能获得「toast 本身下方模糊」的毛玻璃 toast。
  *
- * 原理：toast 出现时，整块内容会被套上一个 `RenderEffect` 模糊（Android 12+ 原生支持），
- * 再叠一层很淡的遮罩，最后从底部浮出一个和系统 toast 同款的黑胶囊。
- * API 30 及以下没有硬件模糊，会退化成纯遮罩，观感依然成立。
+ * 原理：内容层保持完全清晰，只把它标记成采样源（layerBackdrop）；toast 胶囊用
+ * drawBackdrop 采样它身后那一小块屏幕内容并模糊。这样只有胶囊下方模糊，其余不动。
+ * API 33 以下没有硬件采样，退化成淡遮罩。
  */
 @Composable
 fun BlurToastHost(
@@ -51,15 +53,13 @@ fun BlurToastHost(
 ) {
     val request by BlurToast.current.collectAsStateWithLifecycle()
     val visible = request != null
-    val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
-    val blurRadius by animateDpAsState(
-        targetValue = if (visible && blurSupported) 24.dp else 0.dp,
-        animationSpec = tween(durationMillis = if (visible) 220 else 280),
-        label = "toast-blur-radius",
-    )
+    // 采样层：记录「toast 身后」的内容，供胶囊采样模糊
+    val backdrop = rememberLayerBackdrop()
+
     val scrimAlpha by animateFloatAsState(
-        targetValue = if (visible) (if (blurSupported) 0.30f else 0.50f) else 0f,
+        targetValue = if (visible && !blurSupported) 0.30f else 0f,
         animationSpec = tween(durationMillis = if (visible) 220 else 280),
         label = "toast-scrim-alpha",
     )
@@ -81,32 +81,17 @@ fun BlurToastHost(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (blurSupported) {
-                        Modifier.blur(blurRadius, edgeTreatment = BlurredEdgeTreatment.Unbounded)
-                    } else {
-                        Modifier
-                    }
-                )
-        ) {
+        // 内容层：保持清晰，同时作为采样源
+        Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
             content()
-        }
-
-        if (scrimAlpha > 0.005f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = scrimAlpha))
-            )
         }
 
         val pending = lastRequest
         if (pending != null && pillAlpha > 0.01f) {
             ToastPill(
                 request = pending,
+                blurSupported = blurSupported,
+                backdrop = backdrop,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .graphicsLayer {
@@ -114,6 +99,15 @@ fun BlurToastHost(
                         scaleX = pillScale
                         scaleY = pillScale
                     },
+            )
+        }
+
+        // API 33 以下没有采样模糊，用淡遮罩兜底
+        if (scrimAlpha > 0.005f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = scrimAlpha))
             )
         }
     }
@@ -126,17 +120,34 @@ fun BlurToastHost(
 }
 
 @Composable
-private fun ToastPill(request: ToastRequest, modifier: Modifier = Modifier) {
-    Surface(
+private fun ToastPill(
+    request: ToastRequest,
+    blurSupported: Boolean,
+    backdrop: LayerBackdrop,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(28.dp)
+
+    Box(
         modifier = modifier
             .padding(horizontal = 32.dp)
             .padding(bottom = 104.dp)
             .widthIn(max = 360.dp)
-            .pointerInput(Unit) { detectTapGestures { BlurToast.dismiss() } },
-        shape = RoundedCornerShape(28.dp),
-        color = ToastContainer,
-        contentColor = ToastContent,
-        shadowElevation = 12.dp,
+            .pointerInput(Unit) { detectTapGestures { BlurToast.dismiss() } }
+            .then(
+                if (blurSupported) {
+                    Modifier.drawBackdrop(
+                        backdrop = backdrop,
+                        shape = { shape },
+                        effects = {
+                            padding = maxOf(padding, 32.dp.toPx())
+                            blur(24f * density)
+                        },
+                        onDrawSurface = { drawRect(ToastContainer) },                    )
+                } else {
+                    Modifier.background(ToastContainer, shape)
+                }
+            ),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
@@ -163,6 +174,6 @@ private fun ToastPill(request: ToastRequest, modifier: Modifier = Modifier) {
     }
 }
 
-private val ToastContainer = Color(0xF2_2B2B31)
+private val ToastContainer = Color(0x66_2B2B31)
 private val ToastContent = Color(0xFFF3F0F8)
 private val ToastAccent = Color(0xFFB9C3FF)

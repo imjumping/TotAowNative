@@ -8,8 +8,10 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import com.totaow.nativeclient.data.local.UiStyle
 
 private val LightColorScheme = lightColorScheme(
     primary = IndigoPrimary,
@@ -88,8 +90,15 @@ fun TotAowNativeTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     // Android 12+ 支持动态取色
     dynamicColor: Boolean = true,
+    uiStyle: UiStyle = UiStyle.MATERIAL,
     content: @Composable () -> Unit,
 ) {
+    if (uiStyle == UiStyle.MIUIX) {
+        // 真·Miuix：官方组件 + 官方色板（白底 / 16dp 圆角 / #3482FF）
+        MiuixBridgeTheme(darkTheme = darkTheme, content = content)
+        return
+    }
+
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current

@@ -21,15 +21,17 @@ import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.totaow.nativeclient.ui.design.AppCard
+import com.totaow.nativeclient.ui.design.AppIconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,11 +67,7 @@ fun BackupItemRow(
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-    ) {
+    AppCard(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -100,17 +98,12 @@ fun BackupItemRow(
             BackupStatusPill(item.status)
 
             Box {
-                IconButton(
+                AppIconButton(
                     onClick = { menuExpanded = true },
+                    icon = Icons.Rounded.MoreVert,
+                    contentDescription = "更多操作",
                     modifier = Modifier.size(32.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "更多操作",
-                        modifier = Modifier.size(18.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                )
                 DropdownMenu(
                     expanded = menuExpanded,
                     onDismissRequest = { menuExpanded = false },
@@ -179,12 +172,16 @@ fun BackupThumbnail(
 @Composable
 private fun kindTint(kind: BackupKind) = when (kind) {
     BackupKind.IMAGE -> MaterialTheme.colorScheme.primary
-    BackupKind.FILE -> MaterialTheme.colorScheme.tertiary
+    BackupKind.VIDEO -> MaterialTheme.colorScheme.tertiary
+    BackupKind.AUDIO -> MaterialTheme.colorScheme.secondary
+    BackupKind.FILE -> MaterialTheme.colorScheme.onSurfaceVariant
     BackupKind.FOLDER -> MaterialTheme.colorScheme.secondary
 }
 
 private fun kindIcon(kind: BackupKind): ImageVector = when (kind) {
     BackupKind.IMAGE -> Icons.Rounded.Image
+    BackupKind.VIDEO -> Icons.Rounded.Videocam
+    BackupKind.AUDIO -> Icons.Rounded.MusicNote
     BackupKind.FILE -> Icons.AutoMirrored.Rounded.InsertDriveFile
     BackupKind.FOLDER -> Icons.Rounded.Folder
 }
@@ -192,8 +189,10 @@ private fun kindIcon(kind: BackupKind): ImageVector = when (kind) {
 private fun itemSubtitle(item: BackupItem): String {
     val kindLabel = when (item.kind) {
         BackupKind.IMAGE -> "照片"
+        BackupKind.VIDEO -> "视频"
+        BackupKind.AUDIO -> "音乐"
         BackupKind.FILE -> "文件"
-        BackupKind.FOLDER -> "文件夹"
+        BackupKind.FOLDER -> "文件夹（打包上传）"
     }
     val sizePart = if (item.sizeBytes > 0) "${formatBytes(item.sizeBytes)} · " else ""
     val tail = when (item.status) {
